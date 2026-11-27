@@ -1,0 +1,120 @@
+name: Separar backend
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  separar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Montar o repositorio
+        run: |
+          set -e
+          T="${T:-.}"
+          O="${O:-/tmp/orig}"
+          [ -d "$O" ] || git clone --depth 1 --branch feature/testes-camada-web https://github.com/arthurfpsantos/nutriplan "$O"
+          mkdir -p "$T/src" "$T/tests/NutriPlan.Core.Tests"
+          cp -r "$O/src/NutriPlan.Core" "$T/src/"
+          cp "$O/.editorconfig" "$O/.gitignore" "$T/"
+          for f in BodyCalculatorRulesTests BodyCalculatorTests CombinatoricsTests DietGeneratorTests ProfileValidatorTests ProgressEvaluatorTests; do cp "$O/tests/NutriPlan.Tests/$f.cs" "$T/tests/NutriPlan.Core.Tests/"; done
+          cat > "$T/README.md" <<'ZZEOF'
+          # NutriPlan Backend
+
+          Regras de negócio do **NutriPlan** (planejador de dieta e controle de peso): cálculos corporais, geração de
+          cardápio por análise combinatória, conquistas semanais e validação do perfil. Não tem interface nem banco de dados:
+          é uma biblioteca C# (.NET 10) usada pelo site.
+
+          Trabalho A3 – Garantia da Qualidade de Software (GQS) · Prof. Daniel Henrique Matos de Paiva.
+
+          > O site (telas, SQLite, API Open Food Facts) está em **nutriplan-web**, que usa este repositório como submódulo.
+
+          ## Equipe
+
+          | Nome | RA |
+          |------|----|
+          | Arthur Felipe Pereira dos Santos | 325131390 |
+          | Matheus Moreira Lopes | 325128108 |
+          | Gabriel Ribeiro de Oliveira | 325127609 |
+          | Claudio Camilo Junior | 325131687 |
+          | Luiz Felipe Chaves Vaz | 326215812 |
+          | Claudio Camilo | 325131832 |
+
+          ## Estrutura
+
+          ```
+          nutriplan-backend/
+          ├── src/NutriPlan.Core/            # biblioteca de regras de negócio
+          │   ├── Calculations/              # BodyCalculator (IMC, TMB, meta calórica) e Combinatorics C(n,k)
+          │   ├── Diet/                      # DietGenerator e MealRules (cardápio de 7 dias)
+          │   ├── Achievements/              # ProgressEvaluator (metas semanais e emblemas)
+          │   ├── Validation/                # ProfileValidator (maioridade, pisos de kcal, meta semanal)
+          │   ├── Models/                    # UserProfile, Food, FoodCatalog, enums
+          │   └── Foods/IFoodApi.cs          # contrato da API externa de alimentos
+          ├── tests/NutriPlan.Core.Tests/    # xUnit
+          └── .github/workflows/ci.yml       # restore, dotnet format, build e testes
+          ```
+
+          ## Como rodar os testes
+
+          Requisito: [.NET SDK 10](https://dotnet.microsoft.com/download).
+
+          ```bash
+          dotnet test
+          ```
+
+          Com cobertura:
+
+          ```bash
+          dotnet test --collect:"XPlat Code Coverage" --results-directory ./coverage
+          ```
+          ZZEOF
+          cat > "$T/NutriPlan.Backend.slnx" <<'ZZEOF'
+          <Solution>
+            <Folder Name="/src/">
+              <Project Path="src/NutriPlan.Core/NutriPlan.Core.csproj" />
+            </Folder>
+            <Folder Name="/tests/">
+              <Project Path="tests/NutriPlan.Core.Tests/NutriPlan.Core.Tests.csproj" />
+            </Folder>
+          </Solution>
+          ZZEOF
+          cat > "$T/tests/NutriPlan.Core.Tests/NutriPlan.Core.Tests.csproj" <<'ZZEOF'
+          <Project Sdk="Microsoft.NET.Sdk">
+
+            <PropertyGroup>
+              <TargetFramework>net10.0</TargetFramework>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <Nullable>enable</Nullable>
+              <IsPackable>false</IsPackable>
+            </PropertyGroup>
+
+            <ItemGroup>
+              <PackageReference Include="coverlet.collector" Version="6.0.4" />
+              <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+              <PackageReference Include="xunit" Version="2.9.3" />
+              <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+            </ItemGroup>
+
+            <ItemGroup>
+              <Using Include="Xunit" />
+            </ItemGroup>
+
+            <ItemGroup>
+              <ProjectReference Include="..\..\src\NutriPlan.Core\NutriPlan.Core.csproj" />
+            </ItemGroup>
+
+          </Project>
+          ZZEOF
+
+      - name: Commit e push
+        run: |
+          git config user.name "arthurfpsantos"
+          git config user.email "arthurfpsantos@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: cria repositorio separado do NutriPlan"
+          git push
